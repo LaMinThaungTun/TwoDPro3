@@ -20,27 +20,37 @@ namespace TwoDPro3.Controllers
         [HttpGet("status/{userId}")]
         public async Task<IActionResult> GetMembershipStatus(int userId)
         {
-            // Get active membership for user
             var membership = await _context.UserMemberships
                 .Include(um => um.MembershipPlan)
-                .Where(um => um.UserId == userId && um.IsActive)
+                .Where(um => um.UserId == userId)
                 .OrderByDescending(um => um.EndDate)
                 .FirstOrDefaultAsync();
 
             if (membership == null)
             {
-                // No active membership found
                 return Ok(new
                 {
                     IsActive = false,
-                    PlanName = "No active membership",
+                    PlanName = "No membership",
                     EndDate = (DateTime?)null
                 });
             }
 
+
+            bool isActive = membership.EndDate >= DateTime.UtcNow.Date;
+
+
+            // Optional: sync database
+            if (membership.IsActive != isActive)
+            {
+                membership.IsActive = isActive;
+                await _context.SaveChangesAsync();
+            }
+
+
             return Ok(new
             {
-                IsActive = membership.EndDate >= DateTime.UtcNow.Date,
+                IsActive = isActive,
                 PlanName = membership.MembershipPlan.Name,
                 EndDate = membership.EndDate
             });
