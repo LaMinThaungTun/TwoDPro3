@@ -23,7 +23,7 @@ namespace TwoDPro3.Controllers
                 var client = new Client(apiKey: apiKey);
 
                 var response = await client.Models.GenerateContentAsync(
-                    model: "gemini-3.8-flash",
+                    model: "gemini-3.5-flash-lite",
                     contents: "Explain briefly what artificial intelligence is."
                 );
 
