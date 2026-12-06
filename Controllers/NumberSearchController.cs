@@ -31,7 +31,7 @@ namespace TwoDPro3.Controllers
         };
 
         // Weeks per year (adjust as needed)
-        private static readonly Dictionary<int, int> WeeksInYear = new()
+        /*private static readonly Dictionary<int, int> WeeksInYear = new()
         {
             [2013] = 52,
             [2014] = 53,
@@ -46,7 +46,7 @@ namespace TwoDPro3.Controllers
             [2023] = 52,
             [2024] = 52,
             [2025] = 53
-        };
+        }; */
 
         // 🔹 Endpoint 1: Search across ALL days (AM + PM)
         [HttpGet("alldays")]
@@ -102,7 +102,7 @@ namespace TwoDPro3.Controllers
             return Ok(weekSets);
         }
 
-        // 🔹 Normalize year/week (handles cross-year boundaries)
+        /* 🔹 Normalize year/week (handles cross-year boundaries)
         private (int Year, int Week) NormalizeWeek(int year, int week)
         {
             int maxWeeks = WeeksInYear.ContainsKey(year) ? WeeksInYear[year] : 52;
@@ -122,7 +122,7 @@ namespace TwoDPro3.Controllers
             }
 
             return (year, week);
-        }
+        } */
 
         // 🔹 Helper: Fetch 4-week blocks around each found row
         // Ensures:
@@ -150,7 +150,7 @@ namespace TwoDPro3.Controllers
 
                 // Normalize and collect week-year pairs for this block
                 var normalizedWeeks = offsets
-                    .Select(offset => NormalizeWeek(row.Years, row.Weeks + offset))
+                    .Select(offset => WeekCalendar.NormalizeWeek(row.Years, row.Weeks + offset))
                     .Distinct()
                     .ToList();
 

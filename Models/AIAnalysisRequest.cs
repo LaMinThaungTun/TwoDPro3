@@ -8,6 +8,9 @@ namespace TwoDPro3.Models
         
         public List<List<Calendar>> ResultGroups { get; set; } = new();
 
+        public int FoundRecordId { get; set; }
+
+
         // Search 
         public string SelectedValue { get; set; } = string.Empty;
 
