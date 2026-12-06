@@ -11,7 +11,7 @@ namespace TwoDPro3.Controllers
         [HttpPost("analyze")]
         public IActionResult Analyze([FromBody] AIAnalysisRequest request)
         {
-            if (request == null || request.ResultGroups == null)
+            if (request == null || request.WeekSets == null)
             {
                 return BadRequest(new
                 {
@@ -24,10 +24,12 @@ namespace TwoDPro3.Controllers
             {
                 success = true,
                 message = "Data received successfully.",
-                groupCount = request.ResultGroups.Count,
-                recordCount = request.ResultGroups.Sum(g => g.Count),
-                searchType = request.SearchType,
-                searchType2 = request.SearchType2
+
+                weekSetCount = request.WeekSets.Count,
+
+                recordCount = request.WeekSets.Sum(g => g.Count),
+
+                foundIdCount = request.FoundIds?.Count ?? 0
             });
         }
     }
