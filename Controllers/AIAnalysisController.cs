@@ -104,11 +104,13 @@ namespace TwoDPro3.Controllers
             }
 
             // အပတ်အားလုံးမှာ ဘုံပါဝင်သော Break များ
-            var allDaySolidBreaks =
-                FindCommonBreaks(allDayWeekBreaks);
+            var allDaySolidBreaks = request.IsAllDay
+                ? FindCommonBreaks(allDayWeekBreaks)
+                : new List<int>();
 
-            var dayTimeSolidBreaks =
-                FindCommonBreaks(dayTimeWeekBreaks);
+            var dayTimeSolidBreaks = !request.IsAllDay
+                ? FindCommonBreaks(dayTimeWeekBreaks)
+                : new List<int>();
 
             var results = new List<object>();
 
