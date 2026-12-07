@@ -253,9 +253,16 @@ namespace TwoDPro3.Controllers
                 weekSetIndex = o.WeekSetIndex,
                 foundDay = o.FoundDay,
 
-                withinOneWeekSolidBreaks = currentSolidBreaks,
+                withinOneWeekSolidBreaks =
+                currentSolidBreaks.Count > 0
+                    ? currentSolidBreaks.Select(x => x.ToString()).ToList()
+                    : new List<string> { "မရှိ" },
 
-                nextWeekSolidBreaks = nextSolidBreaks
+                nextWeekSolidBreaks =
+                nextSolidBreaks.Count > 0
+                    ? nextSolidBreaks.Select(x => x.ToString()).ToList()
+                    : new List<string> { "မရှိ" }
+
             }).ToList();
 
             return Ok(new
