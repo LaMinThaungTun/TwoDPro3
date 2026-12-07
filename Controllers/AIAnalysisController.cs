@@ -1,6 +1,9 @@
 ﻿
 using Microsoft.AspNetCore.Mvc;
 using TwoDPro3.Models;
+using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace TwoDPro3.Controllers
 {
@@ -11,7 +14,9 @@ namespace TwoDPro3.Controllers
         [HttpPost("analyze")]
         public IActionResult Analyze([FromBody] AIAnalysisRequest request)
         {
-            if (request == null || request.WeekSets == null)
+            if (request == null ||
+                request.WeekSets == null ||
+                request.FoundIds == null)
             {
                 return BadRequest(new
                 {
@@ -20,29 +25,38 @@ namespace TwoDPro3.Controllers
                 });
             }
 
-            var results = new List<object>();
+            // အပတ်တစ်ပတ်ချင်းစီ၏ Break စာရင်းများ
+            var allDayWeekBreaks = new List<HashSet<int>>();
+            var dayTimeWeekBreaks = new List<HashSet<int>>();
 
-            foreach (var foundId in request.FoundIds ?? new List<string>())
+            var usedFoundIds = new List<string>();
+            var foundDays = new List<string>();
+
+            foreach (var foundId in request.FoundIds)
             {
                 string idText = foundId.Trim();
 
-                string suffix = idText.EndsWith("AM", StringComparison.OrdinalIgnoreCase)
+                string suffix = idText.EndsWith(
+                    "AM", StringComparison.OrdinalIgnoreCase)
                     ? "AM"
-                    : idText.EndsWith("PM", StringComparison.OrdinalIgnoreCase)
+                    : idText.EndsWith(
+                        "PM", StringComparison.OrdinalIgnoreCase)
                         ? "PM"
                         : "";
 
                 if (suffix == "")
                     continue;
 
-                string numberText = idText.Substring(0, idText.Length - 2);
+                string numberText =
+                    idText.Substring(0, idText.Length - 2);
 
                 if (!int.TryParse(numberText, out int calendarId))
                     continue;
 
-                for (int i = 0; i < request.WeekSets.Count; i++)
+                // FoundId နှင့် သက်ဆိုင်သော WeekSet ကို ရှာခြင်း
+                foreach (var weekSet in request.WeekSets)
                 {
-                    var records = request.WeekSets[i]
+                    var records = weekSet
                         .OrderBy(x => x.Id)
                         .ToList();
 
@@ -54,21 +68,60 @@ namespace TwoDPro3.Controllers
 
                     var foundRecord = records[foundIndex];
 
-                    var allDayBreaks = FindSolidBreaks(
-                        records, foundIndex, suffix, true);
+                    // All Day
+                    var allDayBreaks = CollectBreaks(
+                        records,
+                        foundIndex,
+                        suffix,
+                        true,
+                        out bool hasAllDaySlots);
 
-                    var dayTimeBreaks = FindSolidBreaks(
-                        records, foundIndex, suffix, false);
-
-                    results.Add(new
+                    if (hasAllDaySlots)
                     {
-                        foundId = foundId,
-                        weekSetIndex = i,
-                        foundDay = foundRecord.Days,
-                        allDaySolidBreaks = allDayBreaks,
-                        dayTimeSolidBreaks = dayTimeBreaks
-                    });
+                        allDayWeekBreaks.Add(allDayBreaks);
+                    }
+
+                    // Day + Time
+                    var dayTimeBreaks = CollectBreaks(
+                        records,
+                        foundIndex,
+                        suffix,
+                        false,
+                        out bool hasDayTimeSlots);
+
+                    if (hasDayTimeSlots)
+                    {
+                        dayTimeWeekBreaks.Add(dayTimeBreaks);
+                    }
+
+                    usedFoundIds.Add(foundId);
+                    foundDays.Add(foundRecord.Days ?? "");
+
+                    // FoundId တစ်ခုကို သက်ဆိုင်ရာ WeekSet မှာ
+                    // တစ်ကြိမ်သာ အသုံးပြုမည်
+                    break;
                 }
+            }
+
+            // အပတ်အားလုံးမှာ ဘုံပါဝင်သော Break များ
+            var allDaySolidBreaks =
+                FindCommonBreaks(allDayWeekBreaks);
+
+            var dayTimeSolidBreaks =
+                FindCommonBreaks(dayTimeWeekBreaks);
+
+            var results = new List<object>();
+
+            if (usedFoundIds.Count > 0)
+            {
+                results.Add(new
+                {
+                    foundId = $"{usedFoundIds.Count} occurrences",
+                    weekSetIndex = -1,
+                    foundDay = string.Join(", ", foundDays),
+                    allDaySolidBreaks = allDaySolidBreaks,
+                    dayTimeSolidBreaks = dayTimeSolidBreaks
+                });
             }
 
             return Ok(new
@@ -76,94 +129,106 @@ namespace TwoDPro3.Controllers
                 success = true,
                 message = "Solid Break analysis completed.",
                 weekSetCount = request.WeekSets.Count,
-                foundIdCount = request.FoundIds?.Count ?? 0,
+                foundIdCount = request.FoundIds.Count,
                 resultCount = results.Count,
                 results = results
             });
         }
 
-        private static List<int> FindSolidBreaks(
+        // FoundId မှ သောကြာနေ့ PM အထိ Break များစုခြင်း
+        private static HashSet<int> CollectBreaks(
             List<TwoDPro3.Models.Calendar> records,
             int foundIndex,
             string foundTime,
-            bool includeFoundSlot)
+            bool includeFoundSlot,
+            out bool hasSlots)
         {
-            var commonBreaks = new HashSet<int>();
+            var breaks = new HashSet<int>();
 
-            bool firstSlot = true;
-            bool started = false;
-            bool finished = false;
+            hasSlots = false;
 
-            foreach (var record in records.Skip(foundIndex))
+            for (int i = foundIndex; i < records.Count; i++)
             {
-                if (finished)
-                    break;
+                var record = records[i];
 
                 string day = record.Days?.Trim() ?? "";
 
                 if (day == "")
                     continue;
 
-                bool isFriday = day.Equals(
-                    "Friday",
-                    StringComparison.OrdinalIgnoreCase);
+                bool isFirstRecord = (i == foundIndex);
 
+                // AM Break
                 bool includeAm = true;
 
-                if (firstSlot)
+                if (isFirstRecord)
                 {
-                    includeAm = includeFoundSlot && foundTime == "AM";
+                    includeAm =
+                        includeFoundSlot && foundTime == "AM";
                 }
 
                 if (includeAm)
                 {
-                    if (!AddBreak(record.AmBreak, commonBreaks, ref started))
-                        return new List<int>();
+                    hasSlots = true;
+                    AddBreak(record.AmBreak, breaks);
                 }
 
+                // PM Break
                 bool includePm = true;
 
-                if (firstSlot && foundTime == "PM")
+                if (isFirstRecord)
                 {
-                    includePm = includeFoundSlot;
+                    includePm =
+                        foundTime == "AM" || includeFoundSlot;
                 }
 
                 if (includePm)
                 {
-                    if (!AddBreak(record.PmBreak, commonBreaks, ref started))
-                        return new List<int>();
+                    hasSlots = true;
+                    AddBreak(record.PmBreak, breaks);
                 }
 
-                if (isFriday)
-                    finished = true;
-
-                firstSlot = false;
+                // Friday PM ပြီးလျှင် ရပ်မည်
+                if (day.Equals(
+                    "Friday",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    break;
+                }
             }
 
-            return started
-                ? commonBreaks.OrderBy(x => x).ToList()
-                : new List<int>();
+            return breaks;
         }
 
-        private static bool AddBreak(
+        // Break တစ်ခုကို Set ထဲထည့်ခြင်း
+        private static void AddBreak(
             string? breakValue,
-            HashSet<int> commonBreaks,
-            ref bool started)
+            HashSet<int> breaks)
         {
-            if (!int.TryParse(breakValue?.Trim(), out int value))
-                return false;
-
-            if (!started)
+            if (int.TryParse(breakValue?.Trim(), out int value))
             {
-                commonBreaks.Add(value);
-                started = true;
+                breaks.Add(value);
             }
-            else
+        }
+
+        // အပတ်တစ်ပတ်စီတွင် အနည်းဆုံးတစ်ကြိမ်စီ ပါဝင်သော Break များ
+        private static List<int> FindCommonBreaks(
+            List<HashSet<int>> weekBreaks)
+        {
+            if (weekBreaks.Count == 0)
+                return new List<int>();
+
+            var commonBreaks = new HashSet<int>(
+                weekBreaks[0]);
+
+            foreach (var week in weekBreaks.Skip(1))
             {
-                commonBreaks.IntersectWith(new[] { value });
+                commonBreaks.IntersectWith(week);
             }
 
-            return commonBreaks.Count > 0;
+            return commonBreaks
+                .OrderBy(x => x)
+                .ToList();
         }
     }
 }
