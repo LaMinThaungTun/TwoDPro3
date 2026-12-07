@@ -20,6 +20,15 @@ namespace TwoDPro3.Controllers
             ["Friday"] = 5
         };
 
+        private static readonly Dictionary<string, string> BurmeseDays = new()
+        {
+            ["Monday"] = "တနင်္လာ",
+            ["Tuesday"] = "အင်္ဂါ",
+            ["Wednesday"] = "ဗုဒ္ဓဟူး",
+            ["Thursday"] = "ကြာသပတေး",
+            ["Friday"] = "သောကြာ"
+        };
+
         private sealed class FoundOccurrence
         {
             public int RecordId { get; set; }
@@ -40,6 +49,13 @@ namespace TwoDPro3.Controllers
             public string? Break { get; set; }
         }
 
+        private sealed class OccurrenceResult
+        {
+            public string FoundId { get; set; } = "";
+            public int WeekSetIndex { get; set; }
+            public string FoundDay { get; set; } = "";
+        }
+
         [HttpPost("analyze")]
         public IActionResult Analyze([FromBody] AIAnalysisRequest request)
         {
@@ -55,7 +71,8 @@ namespace TwoDPro3.Controllers
             }
 
             if (request.WeekSets.Count == 0 ||
-                request.FoundIds.Count == 0)
+                request.FoundIds.Count == 0 ||
+                string.IsNullOrWhiteSpace(request.Number))
             {
                 return BadRequest(new
                 {
@@ -64,13 +81,14 @@ namespace TwoDPro3.Controllers
                 });
             }
 
-            // Each item represents one found occurrence's analysis window.
-            var currentWeekWindows = new List<HashSet<string>>();
-            var nextWeekWindows = new List<HashSet<string>>();
+            // Each window belongs to one found occurrence.
+            var currentWeekWindows = new List<HashSet<int>>();
+            var nextWeekWindows = new List<HashSet<int>>();
+
+            var occurrenceResults = new List<OccurrenceResult>();
 
             int currentWeekPositionCount = 0;
             int nextWeekPositionCount = 0;
-            int analyzedCount = 0;
 
             foreach (var weekSet in request.WeekSets)
             {
@@ -106,11 +124,33 @@ namespace TwoDPro3.Controllers
                 if (foundIdsInWeek.Count == 0)
                     continue;
 
-                // Use the first found occurrence in this week.
+                // First found occurrence in this week.
                 var firstFound = foundIdsInWeek
                     .OrderBy(f => f.RecordId)
                     .ThenBy(f => f.Period == "AM" ? 0 : 1)
                     .First();
+
+                // For a paired search, when both AM and PM
+                // are found on the same record, start after PM.
+                if (!request.IsAllDay)
+                {
+                    bool hasAm = foundIdsInWeek.Any(f =>
+                        f.RecordId == firstFound.RecordId &&
+                        f.Period == "AM");
+
+                    bool hasPm = foundIdsInWeek.Any(f =>
+                        f.RecordId == firstFound.RecordId &&
+                        f.Period == "PM");
+
+                    if (hasAm && hasPm)
+                    {
+                        firstFound = new FoundOccurrence
+                        {
+                            RecordId = firstFound.RecordId,
+                            Period = "PM"
+                        };
+                    }
+                }
 
                 var currentDraws = BuildDraws(foundWeek.Rows);
 
@@ -121,18 +161,27 @@ namespace TwoDPro3.Controllers
                 if (foundIndex < 0)
                     continue;
 
-                analyzedCount++;
+                var foundRow = foundWeek.Rows.FirstOrDefault(
+                    r => r.Id == firstFound.RecordId);
+
+                if (foundRow == null)
+                    continue;
+
+                occurrenceResults.Add(new OccurrenceResult
+                {
+                    FoundId = $"{firstFound.RecordId}{firstFound.Period}",
+                    WeekSetIndex = occurrenceResults.Count,
+                    FoundDay = foundRow.Days ?? ""
+                });
 
                 // Current week:
-                // Start from the draw immediately after the found result.
+                // Start immediately after the found result.
                 var remainingDraws = currentDraws
                     .Skip(foundIndex + 1)
                     .ToList();
 
                 var currentBreaks = GetValidBreaks(remainingDraws);
 
-                // Only available, valid data is used.
-                // Empty windows are not treated as zero.
                 if (currentBreaks.Count > 0)
                 {
                     currentWeekWindows.Add(
@@ -156,36 +205,96 @@ namespace TwoDPro3.Controllers
                 }
             }
 
-            var solidBreaks = CalculateSolidBreaks(
-                currentWeekWindows);
+            // Solid means present in every valid occurrence window.
+            var currentSolidBreaks =
+                CalculateSolidBreaks(currentWeekWindows);
 
-            var nextWeekSolidBreaks = CalculateSolidBreaks(
-                nextWeekWindows);
+            var nextSolidBreaks =
+                CalculateSolidBreaks(nextWeekWindows);
+
+            // Titles are generated using the Number already sent
+            // from MAUI. No additional database query is needed.
+            string foundDay = occurrenceResults.Count > 0
+                ? occurrenceResults[0].FoundDay
+                : "";
+
+            string foundPeriod = occurrenceResults.Count > 0
+                ? occurrenceResults[0].FoundId[^2..]
+                : "";
+
+            string burmeseDay =
+                BurmeseDays.TryGetValue(foundDay, out var dayName)
+                    ? dayName
+                    : foundDay;
+
+            string periodName = foundPeriod == "AM"
+                ? "မနက်"
+                : foundPeriod == "PM"
+                    ? "ညနေ"
+                    : "";
+
+            string foundDescription =
+                string.IsNullOrWhiteSpace(foundDay)
+                    ? request.Number
+                    : $"{request.Number} {burmeseDay} {periodName}";
+
+            string title1 =
+                $"{foundDescription} ထွက်ပြီး တစ်ပတ်အတွင်း";
+
+            string title2 =
+                $"{foundDescription} ထွက်ပြီး နောက်တစ်ပတ်";
+
+            // Keep the existing MAUI response structure.
+            // Both result sections contain the overall solid values.
+            // This preserves the existing SelectMany + Distinct display.
+            var results = occurrenceResults.Select(o => new
+            {
+                foundId = o.FoundId,
+                weekSetIndex = o.WeekSetIndex,
+                foundDay = o.FoundDay,
+
+                withinOneWeekSolidBreaks = currentSolidBreaks,
+
+                nextWeekSolidBreaks = nextSolidBreaks
+            }).ToList();
 
             return Ok(new
             {
                 success = true,
 
-                analyzedOccurrenceCount = analyzedCount,
+                message = "Analysis completed.",
+
+                weekSetCount = request.WeekSets.Count,
+
+                foundIdCount = request.FoundIds.Count,
+
+                resultCount = results.Count,
+
+                title1 = title1,
+
+                title2 = title2,
+
+                results = results,
+
+                analyzedOccurrenceCount = occurrenceResults.Count,
 
                 currentWeek = new
                 {
                     checkedPositionCount = currentWeekPositionCount,
                     checkedWindowCount = currentWeekWindows.Count,
-                    solidBreaks = solidBreaks
+                    solidBreaks = currentSolidBreaks
                 },
 
                 nextWeek = new
                 {
                     checkedPositionCount = nextWeekPositionCount,
                     checkedWindowCount = nextWeekWindows.Count,
-                    solidBreaks = nextWeekSolidBreaks
+                    solidBreaks = nextSolidBreaks
                 }
             });
         }
 
-        // Read FoundIds such as:
-        // "1234AM", "1235PM"
+        // Read FoundIds such as "1234AM", "1235PM".
         private static List<FoundOccurrence> GetFoundOccurrences(
             List<string> foundIds,
             List<Calendar> weekRows)
@@ -232,8 +341,8 @@ namespace TwoDPro3.Controllers
 
             var orderedRows = rows
                 .OrderBy(c =>
-                    DayOrder.ContainsKey(c.Days ?? "")
-                        ? DayOrder[c.Days!]
+                    DayOrder.TryGetValue(c.Days ?? "", out int order)
+                        ? order
                         : 999)
                 .ThenBy(c => c.Id)
                 .ToList();
@@ -259,10 +368,10 @@ namespace TwoDPro3.Controllers
         }
 
         // Ignore null, aa and invalid break values.
-        private static List<string> GetValidBreaks(
+        private static List<int> GetValidBreaks(
             List<DrawInfo> draws)
         {
-            var result = new List<string>();
+            var result = new List<int>();
 
             foreach (var draw in draws)
             {
@@ -272,7 +381,7 @@ namespace TwoDPro3.Controllers
                 if (value < 0 || value > 9)
                     continue;
 
-                result.Add(value.ToString());
+                result.Add(value);
             }
 
             return result;
@@ -280,13 +389,13 @@ namespace TwoDPro3.Controllers
 
         // A solid break must appear at least once
         // in every valid analysis window.
-        private static List<string> CalculateSolidBreaks(
-            List<HashSet<string>> windows)
+        private static List<int> CalculateSolidBreaks(
+            List<HashSet<int>> windows)
         {
             if (windows.Count == 0)
-                return new List<string>();
+                return new List<int>();
 
-            var solid = new HashSet<string>(windows[0]);
+            var solid = new HashSet<int>(windows[0]);
 
             foreach (var window in windows.Skip(1))
             {
@@ -297,7 +406,7 @@ namespace TwoDPro3.Controllers
             }
 
             return solid
-                .OrderBy(value => int.Parse(value))
+                .OrderBy(value => value)
                 .ToList();
         }
     }
