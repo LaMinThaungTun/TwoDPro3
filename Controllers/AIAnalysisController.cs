@@ -64,9 +64,12 @@ namespace TwoDPro3.Controllers
                 });
             }
 
-            var currentWeekPositions = new List<string>();
-            var nextWeekPositions = new List<string>();
+            // Each item represents one found occurrence's analysis window.
+            var currentWeekWindows = new List<HashSet<string>>();
+            var nextWeekWindows = new List<HashSet<string>>();
 
+            int currentWeekPositionCount = 0;
+            int nextWeekPositionCount = 0;
             int analyzedCount = 0;
 
             foreach (var weekSet in request.WeekSets)
@@ -85,7 +88,6 @@ namespace TwoDPro3.Controllers
                     .OrderBy(w => w.Rows.Min(c => c.Id))
                     .ToList();
 
-                // Four-week group:
                 // Index 0 = two weeks before
                 // Index 1 = previous week
                 // Index 2 = found week
@@ -104,7 +106,7 @@ namespace TwoDPro3.Controllers
                 if (foundIdsInWeek.Count == 0)
                     continue;
 
-                // Use the first occurrence in the found week.
+                // Use the first found occurrence in this week.
                 var firstFound = foundIdsInWeek
                     .OrderBy(f => f.RecordId)
                     .ThenBy(f => f.Period == "AM" ? 0 : 1)
@@ -119,55 +121,71 @@ namespace TwoDPro3.Controllers
                 if (foundIndex < 0)
                     continue;
 
-                // Start from the next draw after the found result.
+                analyzedCount++;
+
+                // Current week:
+                // Start from the draw immediately after the found result.
                 var remainingDraws = currentDraws
                     .Skip(foundIndex + 1)
                     .ToList();
 
-                AddValidBreaks(
-                    remainingDraws,
-                    currentWeekPositions);
+                var currentBreaks = GetValidBreaks(remainingDraws);
 
-                // Next week: Monday AM through Friday PM.
+                // Only available, valid data is used.
+                // Empty windows are not treated as zero.
+                if (currentBreaks.Count > 0)
+                {
+                    currentWeekWindows.Add(
+                        currentBreaks.ToHashSet());
+
+                    currentWeekPositionCount += currentBreaks.Count;
+                }
+
+                // Next week:
+                // Monday AM through Friday PM.
                 var nextWeekDraws = BuildDraws(nextWeek.Rows);
 
-                AddValidBreaks(
-                    nextWeekDraws,
-                    nextWeekPositions);
+                var nextBreaks = GetValidBreaks(nextWeekDraws);
 
-                analyzedCount++;
+                if (nextBreaks.Count > 0)
+                {
+                    nextWeekWindows.Add(
+                        nextBreaks.ToHashSet());
+
+                    nextWeekPositionCount += nextBreaks.Count;
+                }
             }
 
             var solidBreaks = CalculateSolidBreaks(
-                currentWeekPositions);
+                currentWeekWindows);
 
             var nextWeekSolidBreaks = CalculateSolidBreaks(
-                nextWeekPositions);
+                nextWeekWindows);
 
             return Ok(new
             {
                 success = true,
 
-                title = request.Title,
-
                 analyzedOccurrenceCount = analyzedCount,
 
                 currentWeek = new
                 {
-                    checkedPositionCount = currentWeekPositions.Count,
+                    checkedPositionCount = currentWeekPositionCount,
+                    checkedWindowCount = currentWeekWindows.Count,
                     solidBreaks = solidBreaks
                 },
 
                 nextWeek = new
                 {
-                    checkedPositionCount = nextWeekPositions.Count,
+                    checkedPositionCount = nextWeekPositionCount,
+                    checkedWindowCount = nextWeekWindows.Count,
                     solidBreaks = nextWeekSolidBreaks
                 }
             });
         }
 
         // Read FoundIds such as:
-        // "1250AM", "1380PM"
+        // "1234AM", "1235PM"
         private static List<FoundOccurrence> GetFoundOccurrences(
             List<string> foundIds,
             List<Calendar> weekRows)
@@ -180,26 +198,15 @@ namespace TwoDPro3.Controllers
 
             foreach (var value in foundIds)
             {
-                if (string.IsNullOrWhiteSpace(value))
+                if (string.IsNullOrWhiteSpace(value) ||
+                    value.Length < 3)
                     continue;
 
-                string idText;
-                string period;
+                string period = value[^2..].ToUpperInvariant();
+                string idText = value[..^2];
 
-                if (value.EndsWith("AM", StringComparison.OrdinalIgnoreCase))
-                {
-                    idText = value[..^2];
-                    period = "AM";
-                }
-                else if (value.EndsWith("PM", StringComparison.OrdinalIgnoreCase))
-                {
-                    idText = value[..^2];
-                    period = "PM";
-                }
-                else
-                {
+                if (period != "AM" && period != "PM")
                     continue;
-                }
 
                 if (!int.TryParse(idText, out int recordId))
                     continue;
@@ -252,10 +259,11 @@ namespace TwoDPro3.Controllers
         }
 
         // Ignore null, aa and invalid break values.
-        private static void AddValidBreaks(
-            List<DrawInfo> draws,
-            List<string> destination)
+        private static List<string> GetValidBreaks(
+            List<DrawInfo> draws)
         {
+            var result = new List<string>();
+
             foreach (var draw in draws)
             {
                 if (!int.TryParse(draw.Break, out int value))
@@ -264,26 +272,25 @@ namespace TwoDPro3.Controllers
                 if (value < 0 || value > 9)
                     continue;
 
-                destination.Add(value.ToString());
+                result.Add(value.ToString());
             }
+
+            return result;
         }
 
-        // A solid break must be present at every valid
-        // analysis position.
+        // A solid break must appear at least once
+        // in every valid analysis window.
         private static List<string> CalculateSolidBreaks(
-            List<string> positions)
+            List<HashSet<string>> windows)
         {
-            if (positions.Count == 0)
+            if (windows.Count == 0)
                 return new List<string>();
 
-            var solid = positions
-                .Select(value => value)
-                .Distinct()
-                .ToHashSet();
+            var solid = new HashSet<string>(windows[0]);
 
-            foreach (var value in positions)
+            foreach (var window in windows.Skip(1))
             {
-                solid.IntersectWith(new[] { value });
+                solid.IntersectWith(window);
 
                 if (solid.Count == 0)
                     break;
