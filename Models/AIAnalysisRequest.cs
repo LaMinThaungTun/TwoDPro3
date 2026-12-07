@@ -9,5 +9,7 @@ namespace TwoDPro3.Models
         public List<string> FoundIds { get; set; } = new();
 
         public bool IsAllDay { get; set; }
+
+        public string Number { get; set; } = string.Empty;
     }
 }

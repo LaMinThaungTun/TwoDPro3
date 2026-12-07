@@ -32,6 +32,9 @@ namespace TwoDPro3.Controllers
             var usedFoundIds = new List<string>();
             var foundDays = new List<string>();
 
+            string title1 = $"{request.Number} ထွက်ပြီး တစ်ပတ်အတွင်း";
+            string title2 = $"{request.Number} ထွက်ပြီး နောက်တစ်ပတ်";
+
             foreach (var foundId in request.FoundIds)
             {
                 string idText = foundId.Trim();
@@ -133,6 +136,8 @@ namespace TwoDPro3.Controllers
                 weekSetCount = request.WeekSets.Count,
                 foundIdCount = request.FoundIds.Count,
                 resultCount = results.Count,
+                title1 = title1,
+                title2 = title2,
                 results = results
             });
         }
