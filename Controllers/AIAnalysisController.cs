@@ -232,7 +232,9 @@ namespace TwoDPro3.Controllers
                 var currentCombinationNumbers = currentCombinationDraws
                     .Skip(foundIndex + 1)
                     .Select(d => d.CNum?.Trim())
-                    .Where(n => n is { Length: 2 } && n.All(char.IsDigit))
+                    .Where(n => n is { Length: 2 }
+                            && n.All(char.IsDigit)
+                            && n[0] != n[1])
                     .Select(n => n!)
                     .ToList();
 
@@ -249,7 +251,9 @@ namespace TwoDPro3.Controllers
 
                 var nextCombinationNumbers = nextCombinationDraws
                     .Select(d => d.CNum?.Trim())
-                    .Where(n => n is { Length: 2 } && n.All(char.IsDigit))
+                    .Where(n => n is { Length: 2 }
+                            && n.All(char.IsDigit)
+                            && n[0] != n[1])
                     .Select(n => n!)
                     .ToList();
 
