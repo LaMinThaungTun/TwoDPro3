@@ -46,7 +46,11 @@ namespace TwoDPro3.Controllers
         {
             public int RecordId { get; set; }
             public string Period { get; set; } = "";
+
             public string? Break { get; set; }
+
+            public string? DigitOne { get; set; }
+            public string? DigitTwo { get; set; }
         }
 
         private sealed class OccurrenceResult
@@ -341,8 +345,7 @@ namespace TwoDPro3.Controllers
         }
 
         // Convert calendar rows into chronological AM/PM draws.
-        private static List<DrawInfo> BuildDraws(
-            List<Calendar> rows)
+        private static List<DrawInfo> BuildDraws(List<Calendar> rows)
         {
             var result = new List<DrawInfo>();
 
@@ -356,18 +359,24 @@ namespace TwoDPro3.Controllers
 
             foreach (var row in orderedRows)
             {
+                // AM Draw
                 result.Add(new DrawInfo
                 {
                     RecordId = row.Id,
                     Period = "AM",
-                    Break = row.AmBreak
+                    Break = row.AmBreak,
+                    DigitOne = row.AmDgOne,
+                    DigitTwo = row.AmDgTwo
                 });
 
+                // PM Draw
                 result.Add(new DrawInfo
                 {
                     RecordId = row.Id,
                     Period = "PM",
-                    Break = row.PmBreak
+                    Break = row.PmBreak,
+                    DigitOne = row.PmDgOne,
+                    DigitTwo = row.PmDgTwo
                 });
             }
 
