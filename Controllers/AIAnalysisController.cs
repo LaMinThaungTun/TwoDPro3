@@ -89,6 +89,10 @@ namespace TwoDPro3.Controllers
             var currentWeekWindows = new List<HashSet<int>>();
             var nextWeekWindows = new List<HashSet<int>>();
 
+            var currentWeekDigitWindows = new List<HashSet<int>>();
+            var nextWeekDigitWindows = new List<HashSet<int>>();
+
+
             var occurrenceResults = new List<OccurrenceResult>();
 
             int currentWeekPositionCount = 0;
@@ -186,6 +190,7 @@ namespace TwoDPro3.Controllers
 
                 var currentBreaks = GetValidBreaks(remainingDraws);
 
+                // Current Week Breaks
                 if (currentBreaks.Count > 0)
                 {
                     currentWeekWindows.Add(
@@ -194,12 +199,22 @@ namespace TwoDPro3.Controllers
                     currentWeekPositionCount += currentBreaks.Count;
                 }
 
+                // Current Week Digits
+                var currentDigits = GetValidDigits(remainingDraws);
+
+                if (currentDigits.Count > 0)
+                {
+                    currentWeekDigitWindows.Add(
+                        currentDigits.ToHashSet());
+                }
+
                 // Next week:
                 // Monday AM through Friday PM.
                 var nextWeekDraws = BuildDraws(nextWeek.Rows);
 
                 var nextBreaks = GetValidBreaks(nextWeekDraws);
 
+                // Next Week Breaks
                 if (nextBreaks.Count > 0)
                 {
                     nextWeekWindows.Add(
@@ -207,14 +222,31 @@ namespace TwoDPro3.Controllers
 
                     nextWeekPositionCount += nextBreaks.Count;
                 }
+
+                // Next Week Digits
+                var nextDigits = GetValidDigits(nextWeekDraws);
+
+                if (nextDigits.Count > 0)
+                {
+                    nextWeekDigitWindows.Add(
+                        nextDigits.ToHashSet());
+                }
             }
 
             // Solid means present in every valid occurrence window.
             var currentSolidBreaks =
-                CalculateSolidBreaks(currentWeekWindows);
+                CalculateSolidValues(currentWeekWindows);
 
             var nextSolidBreaks =
-                CalculateSolidBreaks(nextWeekWindows);
+                CalculateSolidValues(nextWeekWindows);
+
+            var currentSolidDigits =
+                CalculateSolidValues(currentWeekDigitWindows);
+
+            var nextSolidDigits =
+                CalculateSolidValues(nextWeekDigitWindows);
+
+
 
             // Titles are generated using the Number already sent
             // from MAUI. No additional database query is needed.
@@ -248,9 +280,8 @@ namespace TwoDPro3.Controllers
             string title2 =
                 $"{foundDescription} ထွက်ပြီး နောက်တစ်ပတ်";
 
-            // Keep the existing MAUI response structure.
-            // Both result sections contain the overall solid values.
-            // This preserves the existing SelectMany + Distinct display.
+            ////////////////////////////////////////////////////////////////////////// Not Founds
+            //////////////////////////////////////////////////////////////////////////
             var results = occurrenceResults.Select(o => new
             {
                 foundId = o.FoundId,
@@ -265,9 +296,23 @@ namespace TwoDPro3.Controllers
                 nextWeekSolidBreaks =
                 nextSolidBreaks.Count > 0
                     ? nextSolidBreaks.Select(x => x.ToString()).ToList()
+                    : new List<string> { "မရှိ" },
+
+
+                withinOneWeekSolidDigits =
+                currentSolidDigits.Count > 0
+                    ? currentSolidDigits.Select(x => x.ToString()).ToList()
+                    : new List<string> { "မရှိ" },
+
+                nextWeekSolidDigits =
+                nextSolidDigits.Count > 0
+                    ? nextSolidDigits.Select(x => x.ToString()).ToList()
                     : new List<string> { "မရှိ" }
 
             }).ToList();
+
+            //////////////////////////////////////////////////////////////////////////
+            //////////////////////////////////////////////////////////////////////////
 
             return Ok(new
             {
@@ -289,19 +334,28 @@ namespace TwoDPro3.Controllers
 
                 analyzedOccurrenceCount = occurrenceResults.Count,
 
+
+                ////////////////////////////////////////////////////////////////////////// Founds
+                //////////////////////////////////////////////////////////////////////////
                 currentWeek = new
                 {
                     checkedPositionCount = currentWeekPositionCount,
                     checkedWindowCount = currentWeekWindows.Count,
-                    solidBreaks = currentSolidBreaks
+                    solidBreaks = currentSolidBreaks,
+                    solidDigits = currentSolidDigits
                 },
 
                 nextWeek = new
                 {
                     checkedPositionCount = nextWeekPositionCount,
                     checkedWindowCount = nextWeekWindows.Count,
-                    solidBreaks = nextSolidBreaks
+                    solidBreaks = nextSolidBreaks,
+                    solidDigits = nextSolidDigits
+
                 }
+
+                //////////////////////////////////////////////////////////////////////////
+                //////////////////////////////////////////////////////////////////////////
             });
         }
 
@@ -403,10 +457,31 @@ namespace TwoDPro3.Controllers
             return result;
         }
 
+        private static List<int> GetValidDigits(List<DrawInfo> draws)
+        {
+            var result = new List<int>();
+
+            foreach (var draw in draws)
+            {
+                if (int.TryParse(draw.DigitOne, out int digitOne) &&
+                    digitOne >= 0 && digitOne <= 9)
+                {
+                    result.Add(digitOne);
+                }
+
+                if (int.TryParse(draw.DigitTwo, out int digitTwo) &&
+                    digitTwo >= 0 && digitTwo <= 9)
+                {
+                    result.Add(digitTwo);
+                }
+            }
+
+            return result;
+        }
+
         // A solid break must appear at least once
         // in every valid analysis window.
-        private static List<int> CalculateSolidBreaks(
-            List<HashSet<int>> windows)
+        private static List<int> CalculateSolidValues(List<HashSet<int>> windows)
         {
             if (windows.Count == 0)
                 return new List<int>();
