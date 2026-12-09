@@ -791,7 +791,7 @@ namespace TwoDPro3.Controllers
             // Generate 3-digit, 4-digit and 5-digit combinations.
             var candidates = new List<string>();
 
-            for (int size = 3; size <= 5; size++)
+            for (int size = 3; size <= 4; size++)
             {
                 candidates.AddRange(
                     GenerateDigitCombinations(size));
