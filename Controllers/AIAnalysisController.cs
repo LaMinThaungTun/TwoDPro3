@@ -51,6 +51,15 @@ namespace TwoDPro3.Controllers
 
             public string? DigitOne { get; set; }
             public string? DigitTwo { get; set; }
+            
+        }
+
+        private sealed class CombinationDrawInfo
+        {
+            public int RecordId { get; set; }
+            public string Period { get; set; } = "";
+
+            public string? CNum { get; set; }
         }
 
         private sealed class OccurrenceResult
@@ -60,6 +69,9 @@ namespace TwoDPro3.Controllers
             public string FoundDay { get; set; } = "";
         }
 
+
+        /////////////////////////////////////////////////////////////////////////////////////////////////
+        ///////////////////////////////////////////////////////////////////////////////////////////////// Analyze start
         [HttpPost("analyze")]
         public IActionResult Analyze([FromBody] AIAnalysisRequest request)
         {
@@ -86,7 +98,7 @@ namespace TwoDPro3.Controllers
             }
 
 
-            /////////////////////////////////////////////////////////////////////////
+            ///////////////////////////////////////////////////////////////////////// Windows
             /////////////////////////////////////////////////////////////////////////
 
             // Solid Break
@@ -105,6 +117,11 @@ namespace TwoDPro3.Controllers
             // Solid Digit Two
             var currentWeekDigitTwoWindows = new List<HashSet<int>>();
             var nextWeekDigitTwoWindows = new List<HashSet<int>>();
+
+            // Solid Combination
+            var currentWeekCombinationWindows = new List<List<string>>();
+
+            var nextWeekCombinationWindows = new List<List<string>>();
 
 
             /////////////////////////////////////////////////////////////////////////
@@ -206,6 +223,37 @@ namespace TwoDPro3.Controllers
                     .Skip(foundIndex + 1)
                     .ToList();
 
+                /////////////////////////////////////////////////////////////////////////
+                ///////////////////////////////////////////////////////////////////////// Solid Combination Windows
+
+                
+                var currentCombinationDraws =
+                    BuildCombinationDraws(foundWeek.Rows);
+
+                var currentCombinationNumbers = currentCombinationDraws
+                    .Skip(foundIndex + 1)
+                    .Select(d => d.CNum?.Trim())
+                    .Where(n => n is { Length: 2 } && n.All(char.IsDigit))
+                    .Select(n => n!)
+                    .ToList();
+
+                currentWeekCombinationWindows.Add(
+                    currentCombinationNumbers);
+
+
+                // Next Week: Monday AM မှ Friday PM အထိ AM + PM
+                var nextCombinationDraws =
+                    BuildCombinationDraws(nextWeek.Rows);
+
+                var nextCombinationNumbers = nextCombinationDraws
+                    .Select(d => d.CNum?.Trim())
+                    .Where(n => n is { Length: 2 } && n.All(char.IsDigit))
+                    .Select(n => n!)
+                    .ToList();
+
+                nextWeekCombinationWindows.Add(
+                    nextCombinationNumbers);
+
 
                 ///////////////////////////////////////////////////////////////////////// 
                 ///////////////////////////////////////////////////////////////////////// Current week Get Valid
@@ -296,7 +344,7 @@ namespace TwoDPro3.Controllers
 
 
 
-            /////////////////////////////////////////////////////////////////////////
+            ///////////////////////////////////////////////////////////////////////// Current and Next Solids
             /////////////////////////////////////////////////////////////////////////
             var currentSolidBreaks =
                 CalculateSolidValues(currentWeekWindows);
@@ -321,6 +369,13 @@ namespace TwoDPro3.Controllers
 
             var nextSolidDigitTwos =
                 CalculateSolidValues(nextWeekDigitTwoWindows);
+
+            var currentSolidCombinations =
+                CalculateSolidCombinations(currentWeekCombinationWindows);
+
+            var nextSolidCombinations =
+                CalculateSolidCombinations(nextWeekCombinationWindows);
+
 
             /////////////////////////////////////////////////////////////////////////
             /////////////////////////////////////////////////////////////////////////
@@ -408,6 +463,16 @@ namespace TwoDPro3.Controllers
                     ? nextSolidDigitTwos.Select(x => x.ToString()).ToList()
                     : new List<string> { "မရှိ" }
 
+                withinOneWeekSolidCombinations =
+                currentSolidCombinations.Count > 0
+                    ? currentSolidCombinations
+                    : new List<string> { "မရှိ" },
+
+                nextWeekSolidCombinations =
+                nextSolidCombinations.Count > 0
+                    ? nextSolidCombinations
+                    : new List<string> { "မရှိ" }
+
             }).ToList();
 
             //////////////////////////////////////////////////////////////////////////
@@ -443,7 +508,8 @@ namespace TwoDPro3.Controllers
                     solidBreaks = currentSolidBreaks,
                     solidDigits = currentSolidDigits,
                     solidDigitOnes = currentSolidDigitOnes,
-                    solidDigitTwos = currentSolidDigitTwos
+                    solidDigitTwos = currentSolidDigitTwos,
+                    solidCombinations = currentSolidCombinations
                 },
 
                 nextWeek = new
@@ -453,16 +519,21 @@ namespace TwoDPro3.Controllers
                     solidBreaks = nextSolidBreaks,
                     solidDigits = nextSolidDigits,
                     solidDigitOnes = nextSolidDigitOnes,
-                    solidDigitTwos = nextSolidDigitTwos
+                    solidDigitTwos = nextSolidDigitTwos,
+                    solidCombinations = nextSolidCombinations
 
                 }
 
-                //////////////////////////////////////////////////////////////////////////
-                //////////////////////////////////////////////////////////////////////////
+                
             });
         }
 
-        // Read FoundIds such as "1234AM", "1235PM".
+        //////////////////////////////////////////////////////////////////////////
+        ////////////////////////////////////////////////////////////////////////// Analye End
+
+
+
+        ///////////////////////////////////////////////////////////////////////////// GetFoundOccurrences
         private static List<FoundOccurrence> GetFoundOccurrences(
             List<string> foundIds,
             List<Calendar> weekRows)
@@ -501,7 +572,8 @@ namespace TwoDPro3.Controllers
             return result;
         }
 
-        // Convert calendar rows into chronological AM/PM draws.
+        ////////////////////////////////////////////////////////////////////////////////// Build Draws()
+        //////////////////////////////////////////////////////////////////////////////////
         private static List<DrawInfo> BuildDraws(List<Calendar> rows)
         {
             var result = new List<DrawInfo>();
@@ -540,7 +612,44 @@ namespace TwoDPro3.Controllers
             return result;
         }
 
-        ////////////////////////////////////////////////////////////////////////////////////// GetValid()
+        ////////////////////////////////////////////////////////////////////////////////// BuildCombinationDraws()
+        //////////////////////////////////////////////////////////////////////////////////
+        private static List<CombinationDrawInfo> BuildCombinationDraws(List<Calendar> rows)
+        {
+            var result = new List<CombinationDrawInfo>();
+
+            var orderedRows = rows
+                .OrderBy(c =>
+                    DayOrder.TryGetValue(c.Days ?? "", out int order)
+                        ? order
+                        : 999)
+                .ThenBy(c => c.Id)
+                .ToList();
+
+            foreach (var row in orderedRows)
+            {
+                // AM
+                result.Add(new CombinationDrawInfo
+                {
+                    RecordId = row.Id,
+                    Period = "AM",
+                    CNum = row.Am
+                });
+
+                // PM
+                result.Add(new CombinationDrawInfo
+                {
+                    RecordId = row.Id,
+                    Period = "PM",
+                    CNum = row.Pm
+                });
+            }
+
+            return result;
+        }
+
+
+        ////////////////////////////////////////////////////////////////////////////////////// GetValid Methods 
         //////////////////////////////////////////////////////////////////////////////////////
         private static List<int> GetValidBreaks(
             List<DrawInfo> draws)
@@ -617,11 +726,10 @@ namespace TwoDPro3.Controllers
         }
 
 
-        //////////////////////////////////////////////////////////////////////////////////////
+        ////////////////////////////////////////////////////////////////////////////////////// CalculateSolidValues
         //////////////////////////////////////////////////////////////////////////////////////
 
-        // A solid break must appear at least once
-        // in every valid analysis window.
+
         private static List<int> CalculateSolidValues(List<HashSet<int>> windows)
         {
             if (windows.Count == 0)
@@ -641,5 +749,82 @@ namespace TwoDPro3.Controllers
                 .OrderBy(value => value)
                 .ToList();
         }
+
+
+
+        private static List<string> GenerateDigitCombinations(int size)
+        {
+            var result = new List<string>();
+            const string digits = "0123456789";
+
+            void Build(string current, int start)
+            {
+                if (current.Length == size)
+                {
+                    result.Add(current);
+                    return;
+                }
+
+                for (int i = start; i < digits.Length; i++)
+                {
+                    Build(current + digits[i], i + 1);
+                }
+            }
+
+            Build("", 0);
+
+            return result;
+        }
+
+        ///////////////////////////////////////////////////////////////////////////// CalculateSolidCombinations
+        private static List<string> CalculateSolidCombinations(
+            List<List<string>> windows)
+        {
+            if (windows.Count == 0)
+                return new List<string>();
+
+            // Generate 3-digit, 4-digit and 5-digit combinations.
+            var candidates = new List<string>();
+
+            for (int size = 3; size <= 5; size++)
+            {
+                candidates.AddRange(
+                    GenerateDigitCombinations(size));
+            }
+
+            // A combination must match at least one 2D
+            // in every occurrence window.
+            var solidCombinations = candidates
+                .Where(combo =>
+                    windows.All(window =>
+                        window.Any(number =>
+                            number.Length == 2 &&
+                            combo.Contains(number[0]) &&
+                            combo.Contains(number[1])
+                        )
+                    )
+                )
+                .ToList();
+
+            // Remove smaller combinations when a larger
+            // valid combination contains all their digits.
+            var finalCombinations = solidCombinations
+                .Where(combo =>
+                    !solidCombinations.Any(other =>
+                        other.Length > combo.Length &&
+                        combo.All(digit => other.Contains(digit))
+                    )
+                )
+                .OrderByDescending(combo => combo.Length)
+                .ThenBy(combo => combo)
+                .ToList();
+
+            return finalCombinations;
+        }
+
+
+
+
+
     }
 }
