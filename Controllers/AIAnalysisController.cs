@@ -461,7 +461,7 @@ namespace TwoDPro3.Controllers
                 nextWeekSolidDigitTwos =
                 nextSolidDigitTwos.Count > 0
                     ? nextSolidDigitTwos.Select(x => x.ToString()).ToList()
-                    : new List<string> { "မရှိ" }
+                    : new List<string> { "မရှိ" },
 
                 withinOneWeekSolidCombinations =
                 currentSolidCombinations.Count > 0
