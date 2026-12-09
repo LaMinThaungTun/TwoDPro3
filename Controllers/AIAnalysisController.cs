@@ -226,9 +226,8 @@ namespace TwoDPro3.Controllers
                 /////////////////////////////////////////////////////////////////////////
                 ///////////////////////////////////////////////////////////////////////// Solid Combination Windows
 
-                
-                var currentCombinationDraws =
-                    BuildCombinationDraws(foundWeek.Rows);
+
+                var currentCombinationDraws = BuildCombinationDraws(foundWeek.Rows);
 
                 var currentCombinationNumbers = currentCombinationDraws
                     .Skip(foundIndex + 1)
@@ -237,13 +236,16 @@ namespace TwoDPro3.Controllers
                     .Select(n => n!)
                     .ToList();
 
-                currentWeekCombinationWindows.Add(
-                    currentCombinationNumbers);
+                
+                if (currentCombinationNumbers.Count > 0)
+                {
+                    currentWeekCombinationWindows.Add(
+                        currentCombinationNumbers);
+                }
 
 
                 // Next Week: Monday AM မှ Friday PM အထိ AM + PM
-                var nextCombinationDraws =
-                    BuildCombinationDraws(nextWeek.Rows);
+                var nextCombinationDraws =  BuildCombinationDraws(nextWeek.Rows);
 
                 var nextCombinationNumbers = nextCombinationDraws
                     .Select(d => d.CNum?.Trim())
@@ -251,8 +253,11 @@ namespace TwoDPro3.Controllers
                     .Select(n => n!)
                     .ToList();
 
-                nextWeekCombinationWindows.Add(
-                    nextCombinationNumbers);
+                if (nextCombinationNumbers.Count > 0)
+                {
+                    nextWeekCombinationWindows.Add(
+                        nextCombinationNumbers);
+                }
 
 
                 ///////////////////////////////////////////////////////////////////////// 
