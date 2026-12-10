@@ -11,6 +11,7 @@ namespace TwoDPro3.Services
     public class AIAnalysisService
     {
         private const string MasterPrompt = """
+
 GEMINI MASTER PROMPT
 TwoDPro 2D Number Analysis and Prediction
 
@@ -290,23 +291,13 @@ For every question:
 7. Do not invent statistical certainty or claim that a pattern guarantees a future result.
 8. Rank the five 2D candidates from strongest to weakest based on the available evidence.
 9. If several candidates have similar support, use the broader historical evidence and consistency across datasets to determine their ranking.
-10. Do not force a candidate into the answer merely to satisfy a Solid Analysis category.
+10. The four questions have different prediction windows. Do not mix their time periods or reuse a prediction without independently evaluating whether it is supported by the relevant window.
 
-The four questions have different prediction windows. Do not mix their time periods or reuse a prediction without independently evaluating whether it is supported by the relevant window.
+8. OUTPUT FORMAT
 
-If the evidence is weak or conflicting, acknowledge the uncertainty in the explanation.
+Return only the prediction values in the required JSON structure.
 
-8. OUTPUT LANGUAGE AND FORMAT
-
-All explanations must be written in natural Burmese.
-
-Use concise but meaningful Burmese explanations.
-
-For each question, briefly explain the main evidence behind the selected predictions.
-
-Do not provide lengthy general discussions.
-
-Do not use conversational filler.
+Do not generate explanations, descriptions, comments, or general discussions.
 
 Keep all 2D numbers as two-character strings, including leading zeros.
 
@@ -326,6 +317,7 @@ Do not include:
 - Introductory text.
 - Conclusions outside the JSON.
 - Comments.
+- Explanations.
 - Additional properties not defined in the required structure.
 
 Follow this exact JSON structure:
@@ -333,24 +325,20 @@ Follow this exact JSON structure:
 {
   "question1": {
     "possibleNumbers": ["12", "34", "56", "78", "90"],
-    "bestPahthee": "7",
-    "explanation": "မြန်မာဘာသာဖြင့် အကြောင်းပြချက်"
+    "bestPahthee": "7"
   },
   "question2": {
     "possibleNumbers": ["12", "34", "56", "78", "90"],
     "bestBreak": "3",
-    "bestAkhway": "123",
-    "explanation": "မြန်မာဘာသာဖြင့် အကြောင်းပြချက်"
+    "bestAkhway": "123"
   },
   "question3": {
     "possibleNumbers": ["12", "34", "56", "78", "90"],
     "bestBreak": "5",
-    "bestAkhway": "456",
-    "explanation": "မြန်မာဘာသာဖြင့် အကြောင်းပြချက်"
+    "bestAkhway": "456"
   },
   "question4": {
-    "possiblePahthee": ["2", "8"],
-    "explanation": "မြန်မာဘာသာဖြင့် အကြောင်းပြချက်"
+    "possiblePahthee": ["2", "8"]
   }
 }
 
@@ -365,8 +353,9 @@ Final validation before responding:
 - Every 2D number must contain exactly two digits.
 - Every Pahthee and Break must contain exactly one digit.
 - Every Akhway must contain either three or four distinct digits.
-- All explanations must be in Burmese.
+- Do not include any explanation fields.
 - The output must be valid JSON with no additional text outside it.
+
 """;
 
         public async Task<string> TestGeminiAsync()
