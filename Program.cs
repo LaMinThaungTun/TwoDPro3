@@ -35,6 +35,8 @@ builder.Services.AddScoped<TelegramOtpService>();
 
 builder.Services.AddScoped<AgentService>();
 
+builder.Services.AddScoped<AIAnalysisService>();
+
 builder.Services.AddHttpClient<TwilioVerifyService>();
 
 

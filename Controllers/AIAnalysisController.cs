@@ -4,6 +4,7 @@ using TwoDPro3.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using TwoDPro3.Services;
 
 namespace TwoDPro3.Controllers
 {
@@ -11,6 +12,14 @@ namespace TwoDPro3.Controllers
     [Route("api/[controller]")]
     public class AIAnalysisController : ControllerBase
     {
+
+        private readonly AIAnalysisService _aiAnalysisService;
+
+        public AIAnalysisController(AIAnalysisService aiAnalysisService)
+        {
+            _aiAnalysisService = aiAnalysisService;
+        }
+
         private static readonly Dictionary<string, int> DayOrder = new()
         {
             ["Monday"] = 1,
@@ -73,7 +82,7 @@ namespace TwoDPro3.Controllers
         /////////////////////////////////////////////////////////////////////////////////////////////////
         ///////////////////////////////////////////////////////////////////////////////////////////////// Analyze start
         [HttpPost("analyze")]
-        public IActionResult Analyze([FromBody] AIAnalysisRequest request)
+        public async Task<IActionResult> Analyze([FromBody] AIAnalysisRequest request)
         {
             if (request == null ||
                 request.WeekSets == null ||
@@ -484,6 +493,59 @@ namespace TwoDPro3.Controllers
 
             }).ToList();
 
+
+
+            //////////////////////////////////////////////////////////////////////////
+            //////////////////////////////////////////////////////////////////////////
+
+
+
+            var solidAnalysis = new
+            {
+                currentWeek = new
+                {
+                    checkedPositionCount = currentWeekPositionCount,
+                    checkedWindowCount = currentWeekWindows.Count,
+                    solidBreaks = currentSolidBreaks,
+                    solidDigits = currentSolidDigits,
+                    solidDigitOnes = currentSolidDigitOnes,
+                    solidDigitTwos = currentSolidDigitTwos,
+                    solidCombinations = currentSolidCombinations
+                },
+
+                nextWeek = new
+                {
+                    checkedPositionCount = nextWeekPositionCount,
+                    checkedWindowCount = nextWeekWindows.Count,
+                    solidBreaks = nextSolidBreaks,
+                    solidDigits = nextSolidDigits,
+                    solidDigitOnes = nextSolidDigitOnes,
+                    solidDigitTwos = nextSolidDigitTwos,
+                    solidCombinations = nextSolidCombinations
+                }
+            };
+
+            var geminiPrompt = _aiAnalysisService.BuildPrompt(
+                request,
+                solidAnalysis
+            );
+
+
+            string? geminiResult = null;
+            string? geminiError = null;
+
+            try
+            {
+                geminiResult = await _aiAnalysisService.AnalyzeWithGeminiAsync(
+                    geminiPrompt
+                );
+            }
+            catch (Exception ex)
+            {
+                geminiError = ex.Message;
+            }
+
+
             //////////////////////////////////////////////////////////////////////////
             //////////////////////////////////////////////////////////////////////////
 
@@ -504,6 +566,10 @@ namespace TwoDPro3.Controllers
                 title2 = title2,
 
                 results = results,
+
+                geminiResult = geminiResult,
+
+                geminiError = geminiError,
 
                 analyzedOccurrenceCount = occurrenceResults.Count,
 
