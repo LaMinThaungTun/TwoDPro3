@@ -427,8 +427,18 @@ namespace TwoDPro3.Controllers
             var currentSolidCombinations =
                 CalculateSolidCombinations(currentWeekCombinationWindows);
 
-            var nextSolidCombinations =
-                CalculateSolidCombinations(nextWeekCombinationWindows);
+            var combinationDebug = new
+            {
+                windowCount = nextWeekCombinationWindows.Count,
+                windows = nextWeekCombinationWindows,
+                result = CalculateSolidCombinations(nextWeekCombinationWindows)
+            };
+
+
+            var nextSolidCombinations = combinationDebug.result;
+
+            //var nextSolidCombinations =
+            //  CalculateSolidCombinations(nextWeekCombinationWindows);
 
 
             /////////////////////////////////////////////////////////////////////////
@@ -631,7 +641,8 @@ namespace TwoDPro3.Controllers
                     solidDigits = nextSolidDigits,
                     solidDigitOnes = nextSolidDigitOnes,
                     solidDigitTwos = nextSolidDigitTwos,
-                    solidCombinations = nextSolidCombinations
+                    solidCombinations = nextSolidCombinations,
+                    nextCombinationCalculationDebug = combinationDebug
 
                 }
 
