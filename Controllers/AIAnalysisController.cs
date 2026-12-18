@@ -132,6 +132,8 @@ namespace TwoDPro3.Controllers
 
             var nextWeekCombinationWindows = new List<List<string>>();
 
+            var nextCombinationWindowDebug = new List<object>();
+
 
             /////////////////////////////////////////////////////////////////////////
             /////////////////////////////////////////////////////////////////////////
@@ -240,7 +242,7 @@ namespace TwoDPro3.Controllers
                     .Skip(foundIndex + 1)
                     .ToList();
 
-                // Window တစ်ခုလုံး aa ဖြစ်မှသာ ပိတ်ရက်အဖြစ် ချန်လှပ်မယ်။
+                
                 bool currentIsHoliday = currentCombinationDraws.Count > 0 &&
                     currentCombinationDraws.All(d =>
                         string.Equals(
@@ -263,6 +265,7 @@ namespace TwoDPro3.Controllers
                 }
 
 
+
                 // Next Week: Monday AM မှ Friday PM အထိ AM + PM
                 var nextCombinationDraws = BuildCombinationDraws(nextWeek.Rows);
 
@@ -273,18 +276,37 @@ namespace TwoDPro3.Controllers
                             "aa",
                             StringComparison.OrdinalIgnoreCase));
 
+                var nextCombinationNumbers = nextCombinationDraws
+                    .Select(d => d.CNum?.Trim())
+                    .Where(n => n is { Length: 2 }
+                            && n.All(char.IsDigit)
+                            && n[0] != n[1])
+                    .Select(n => n!)
+                    .ToList();
+
+                // Debug: 
+                nextCombinationWindowDebug.Add(new
+                {
+                    weekSetIndex = occurrenceResults.Count - 1,
+                    year = nextWeek.Year,
+                    week = nextWeek.Week,
+                    isHoliday = nextIsHoliday,
+
+                    allDraws = nextCombinationDraws.Select(d => new
+                    {
+                        d.RecordId,
+                        d.Period,
+                        value = d.CNum
+                    }).ToList(),
+
+                    eligibleNumbers = nextCombinationNumbers
+                });
+
                 if (!nextIsHoliday)
                 {
-                    var nextCombinationNumbers = nextCombinationDraws
-                        .Select(d => d.CNum?.Trim())
-                        .Where(n => n is { Length: 2 }
-                                && n.All(char.IsDigit)
-                                && n[0] != n[1])
-                        .Select(n => n!)
-                        .ToList();
-
                     nextWeekCombinationWindows.Add(nextCombinationNumbers);
                 }
+
 
 
                 ///////////////////////////////////////////////////////////////////////// 
