@@ -21,26 +21,6 @@ namespace TwoDPro3.Controllers
             _context = context;
         }
 
-        // Order for weekdays
-        private static readonly Dictionary<string, int> DayOrder = new()
-        {
-            ["Monday"] = 1,
-            ["Tuesday"] = 2,
-            ["Wednesday"] = 3,
-            ["Thursday"] = 4,
-            ["Friday"] = 5
-        };
-
-        // Burmese weekday names for title
-        private static readonly Dictionary<string, string> DayNames = new()
-        {
-            ["Monday"] = "တနင်္လာ",
-            ["Tuesday"] = "အင်္ဂါ",
-            ["Wednesday"] = "ဗုဒ္ဓဟူး",
-            ["Thursday"] = "ကြာသပတေး",
-            ["Friday"] = "သောကြာ"
-        };
-
         // Endpoint 1: Search across ALL days (AM + PM)
         [HttpGet("alldays")]
         public async Task<IActionResult> SearchAllDays(string number)
@@ -70,7 +50,7 @@ namespace TwoDPro3.Controllers
         public async Task<IActionResult> SearchWeekSets(
             string number, string day, bool am = false, bool pm = false)
         {
-            if (!DayOrder.ContainsKey(day))
+            if (!WeekCalendar.DayOrder.ContainsKey(day))
                 return BadRequest("Invalid day. Use Monday–Friday.");
 
             IQueryable<Calendar> query =
@@ -102,7 +82,7 @@ namespace TwoDPro3.Controllers
 
             var result = await GetFourWeekSetsAsync(foundRows, number);
 
-            string dayName = DayNames[day];
+            string dayName = WeekCalendar.DayNames[day];
 
             string timeName = am && pm
                 ? "နေကုန်"
@@ -139,7 +119,7 @@ namespace TwoDPro3.Controllers
                     foundIds.Add($"{row.Id}PM");
             }
 
-            // Original WeekSet logic starts here
+            // Original WeekSet logic
             var weekSets = new List<List<Calendar>>();
             var processedWeeks = new HashSet<(int year, int week)>();
 
@@ -155,7 +135,8 @@ namespace TwoDPro3.Controllers
                 var offsets = new int[] { -2, -1, 0, 1 };
 
                 var normalizedWeeks = offsets
-                    .Select(offset => WeekCalendar.NormalizeWeek(row.Years, row.Weeks + offset))
+                    .Select(offset => WeekCalendar.NormalizeWeek(
+                        row.Years, row.Weeks + offset))
                     .Distinct()
                     .ToList();
 
@@ -170,7 +151,10 @@ namespace TwoDPro3.Controllers
                     if (weekRows.Any())
                     {
                         var ordered = weekRows
-                            .OrderBy(c => DayOrder.ContainsKey(c.Days) ? DayOrder[c.Days] : 999)
+                            .OrderBy(c =>
+                                WeekCalendar.DayOrder.ContainsKey(c.Days)
+                                    ? WeekCalendar.DayOrder[c.Days]
+                                    : 999)
                             .ThenBy(c => c.Id)
                             .ToList();
 
