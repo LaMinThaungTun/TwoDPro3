@@ -283,8 +283,7 @@ namespace TwoDPro3.Controllers
                         .Select(n => n!)
                         .ToList();
 
-                    nextWeekCombinationWindows.Add(
-                        nextCombinationNumbers);
+                    nextWeekCombinationWindows.Add(nextCombinationNumbers);
                 }
 
 
@@ -867,18 +866,16 @@ namespace TwoDPro3.Controllers
         }
 
         ///////////////////////////////////////////////////////////////////////////// CalculateSolidCombinations
-        private static List<string> CalculateSolidCombinations(
-    List<List<string>> windows)
+        private static List<string> CalculateSolidCombinations(List<List<string>> windows)
         {
             if (windows.Count == 0)
                 return new List<string>();
 
-            // Window တစ်ခုခုမှာ အသုံးပြုနိုင်တဲ့ 2D မရှိရင်
-            // Combination အားလုံးကို မရှိဟု သတ်မှတ်မယ်။
+            
             if (windows.Any(window => window.Count == 0))
                 return new List<string>();
 
-            // 3 လုံးနှင့် 4 လုံး Combination များသာ စစ်မယ်။
+            
             var candidates = new List<string>();
 
             for (int size = 3; size <= 4; size++)
@@ -887,9 +884,7 @@ namespace TwoDPro3.Controllers
                     GenerateDigitCombinations(size));
             }
 
-            // Window တစ်ခုစီတွင် Combination ထဲက
-            // ဂဏန်းနှစ်လုံးပါဝင်သော 2D အနည်းဆုံးတစ်တွဲ ရှိရမယ်။
-            // 75 နှင့် 57 ကို တူညီသောအတွဲအဖြစ် သတ်မှတ်ထားသည်။
+            
             var solidCombinations = candidates
                 .Where(combo =>
                     windows.All(window =>
@@ -902,14 +897,13 @@ namespace TwoDPro3.Controllers
                 )
                 .ToList();
 
-            // 3 လုံး Combination တစ်ခုက အကျုံးဝင်နေပြီးသားဆိုရင်
-            // အဲဒီ 3 လုံးကို ထပ်ဖြည့်ထားတဲ့ 4 လုံး Combination
-            // ကို ထပ်မပြတော့ဘူး။
+
+            
             var finalCombinations = solidCombinations
                 .Where(combo =>
                     !solidCombinations.Any(other =>
-                        other.Length < combo.Length &&
-                        other.All(digit => combo.Contains(digit))
+                        other.Length > combo.Length &&
+                        combo.All(digit => other.Contains(digit))
                     )
                 )
                 .OrderByDescending(combo => combo.Length)
