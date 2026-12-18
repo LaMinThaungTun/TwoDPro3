@@ -609,7 +609,7 @@ namespace TwoDPro3.Controllers
 
                 analyzedOccurrenceCount = occurrenceResults.Count,
 
-
+                nextCombinationWindowDebug = nextCombinationWindowDebug,
                 ////////////////////////////////////////////////////////////////////////// Founds
                 //////////////////////////////////////////////////////////////////////////
                 currentWeek = new
