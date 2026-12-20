@@ -60,7 +60,7 @@ namespace TwoDPro3.Controllers
 
             public string? DigitOne { get; set; }
             public string? DigitTwo { get; set; }
-            
+
         }
 
         private sealed class CombinationDrawInfo
@@ -144,8 +144,16 @@ namespace TwoDPro3.Controllers
             int currentWeekPositionCount = 0;
             int nextWeekPositionCount = 0;
 
-            foreach (var weekSet in request.WeekSets)
+            for (int weekSetIndex = 0;
+                 weekSetIndex < request.WeekSets.Count;
+                 weekSetIndex++)
             {
+                var weekSet = request.WeekSets[weekSetIndex];
+
+                // နောက်ဆုံး Fourweekset ကို Combination windows နှစ်ခုစလုံးတွင် မထည့်ပါ။
+                bool isLatestWeekSet =
+                    weekSetIndex == request.WeekSets.Count - 1;
+
                 if (weekSet == null || weekSet.Count == 0)
                     continue;
 
@@ -228,8 +236,8 @@ namespace TwoDPro3.Controllers
                     FoundDay = foundRow.Days ?? ""
                 });
 
-                
-                
+
+
                 var remainingDraws = currentDraws
                     .Skip(foundIndex + 1)
                     .ToList();
@@ -242,7 +250,7 @@ namespace TwoDPro3.Controllers
                     .Skip(foundIndex + 1)
                     .ToList();
 
-                
+
                 bool currentIsHoliday = currentCombinationDraws.Count > 0 &&
                     currentCombinationDraws.All(d =>
                         string.Equals(
@@ -250,7 +258,7 @@ namespace TwoDPro3.Controllers
                             "aa",
                             StringComparison.OrdinalIgnoreCase));
 
-                if (!currentIsHoliday)
+                if (!isLatestWeekSet && !currentIsHoliday)
                 {
                     var currentCombinationNumbers = currentCombinationDraws
                         .Select(d => d.CNum?.Trim())
@@ -287,10 +295,11 @@ namespace TwoDPro3.Controllers
                 // Debug: 
                 nextCombinationWindowDebug.Add(new
                 {
-                    weekSetIndex = occurrenceResults.Count - 1,
+                    weekSetIndex = weekSetIndex,
                     year = nextWeek.Year,
                     week = nextWeek.Week,
                     isHoliday = nextIsHoliday,
+                    includedInCombinationCalculation = !isLatestWeekSet,
 
                     allDraws = nextCombinationDraws.Select(d => new
                     {
@@ -302,7 +311,7 @@ namespace TwoDPro3.Controllers
                     eligibleNumbers = nextCombinationNumbers
                 });
 
-                if (!nextIsHoliday)
+                if (!isLatestWeekSet && !nextIsHoliday)
                 {
                     nextWeekCombinationWindows.Add(nextCombinationNumbers);
                 }
@@ -411,7 +420,7 @@ namespace TwoDPro3.Controllers
 
             var nextSolidDigits =
                 CalculateSolidValues(nextWeekDigitWindows);
-            
+
             var currentSolidDigitOnes =
                 CalculateSolidValues(currentWeekDigitOneWindows);
 
@@ -505,8 +514,8 @@ namespace TwoDPro3.Controllers
                     ? nextSolidDigits.Select(x => x.ToString()).ToList()
                     : new List<string> { "မရှိ" },
 
-                
-                    withinOneWeekSolidDigitOnes =
+
+                withinOneWeekSolidDigitOnes =
                 currentSolidDigitOnes.Count > 0
                     ? currentSolidDigitOnes.Select(x => x.ToString()).ToList()
                     : new List<string> { "မရှိ" },
@@ -646,7 +655,7 @@ namespace TwoDPro3.Controllers
 
                 }
 
-                
+
             });
         }
 
@@ -904,11 +913,11 @@ namespace TwoDPro3.Controllers
             if (windows.Count == 0)
                 return new List<string>();
 
-            
+
             if (windows.Any(window => window.Count == 0))
                 return new List<string>();
 
-            
+
             var candidates = new List<string>();
 
             for (int size = 3; size <= 4; size++)
@@ -917,7 +926,7 @@ namespace TwoDPro3.Controllers
                     GenerateDigitCombinations(size));
             }
 
-            
+
             var solidCombinations = candidates
                 .Where(combo =>
                     windows.All(window =>
@@ -931,7 +940,7 @@ namespace TwoDPro3.Controllers
                 .ToList();
 
 
-            
+
             var finalCombinations = solidCombinations
                 .Where(combo =>
                     !solidCombinations.Any(other =>
