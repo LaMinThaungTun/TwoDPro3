@@ -29,6 +29,8 @@ namespace TwoDPro3.Data
 
         public DbSet<AdminContact> AdminContact { get; set; }
 
+        public DbSet<Admin> Admins { get; set; }
+
 
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
